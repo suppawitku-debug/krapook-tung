@@ -553,6 +553,22 @@
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-accent text-white font-cute text-xs font-bold btn-bounce">สร้างเป้าหมาย</button>
             </form>
         </div>
+
+        <!-- Edit Monthly Budget Modal -->
+        <div id="budgetModal" onclick="if(event.target===this)closeBudgetModal()" class="hidden fixed inset-0 z-50 bg-cocoa/30 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3">
+            <form onsubmit="saveMonthlyBudget(event)" class="cute-cal-popover w-full max-w-[360px] bg-[#FFFDF9] rounded-3xl p-4 border border-[#F3E6DD] space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-cute text-sm font-bold text-cocoa">🎯 ตั้งงบประมาณรายเดือน</h3>
+                    <button type="button" onclick="closeBudgetModal()" class="text-xs text-cocoa/50">✕</button>
+                </div>
+                <input type="number" id="monthlyBudgetInput" min="0" step="0.01" placeholder="ระบุงบต่อเดือน (ใส่ 0 เพื่อยกเลิก)"
+                    class="w-full px-3 py-2 rounded-xl bg-[#FFFBF7] border border-[#EFE2D8] font-cute font-bold text-cocoa focus:outline-none focus:border-accent">
+                <div class="flex gap-2">
+                    <button type="button" onclick="clearMonthlyBudget()" class="px-3 py-2.5 rounded-xl bg-[#FFF2EE] text-[#C05621] font-cute text-xs font-bold btn-bounce">ยกเลิกงบ</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-accent text-white font-cute text-xs font-bold btn-bounce">บันทึกงบเดือนนี้</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <script>
@@ -840,6 +856,44 @@
         function findCategory(type, id) {
             const list = categories[type] || [];
             return list.find(c => c.id === id) || list[0] || { id: 'other', name: 'อื่นๆ', icon: '✨', color: '#C4B5A5' };
+        }
+
+        function editMonthlyBudget() {
+            const modal = document.getElementById('budgetModal');
+            if (!modal) return;
+            const current = Number(settings.monthlyBudget || 0);
+            const inp = document.getElementById('monthlyBudgetInput');
+            inp.value = current > 0 ? String(current) : '';
+            modal.classList.remove('hidden');
+            setTimeout(() => inp.focus(), 40);
+        }
+
+        function closeBudgetModal() {
+            const modal = document.getElementById('budgetModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveMonthlyBudget(e) {
+            e.preventDefault();
+            const raw = document.getElementById('monthlyBudgetInput')?.value ?? '';
+            const val = raw === '' ? 0 : Number(raw);
+            if (!Number.isFinite(val) || val < 0) {
+                showToast('กรอกจำนวนงบให้ถูกต้องนะ');
+                return;
+            }
+            settings.monthlyBudget = val;
+            saveSettings();
+            closeBudgetModal();
+            renderHome();
+            showToast(val > 0 ? `ตั้งงบเดือนนี้ ${formatBath(val)} แล้ว ✨` : 'ยกเลิกงบรายเดือนแล้ว');
+        }
+
+        function clearMonthlyBudget() {
+            settings.monthlyBudget = 0;
+            saveSettings();
+            closeBudgetModal();
+            renderHome();
+            showToast('ยกเลิกงบรายเดือนแล้ว');
         }
 
         function renderHome() {
