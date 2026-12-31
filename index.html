@@ -872,23 +872,75 @@
                 listEl.innerHTML = `<div class="bg-white/80 rounded-3xl p-6 text-center text-xs text-cocoa/55">ยังไม่มีรายการ ลองกด ➕ บันทึกได้เลย</div>`;
                 return;
             }
-            listEl.innerHTML = filtered.map(t => {
-                const cat = findCategory(t.type, t.categoryId);
-                const isInc = t.type === 'income';
-                return `
-                    <div class="bg-white/95 rounded-2xl px-3 py-2.5 soft-card border border-black/5 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${hexToSoft(cat.color)}">${cat.icon || '🏷️'}</div>
-                            <div class="min-w-0">
-                                <p class="font-cute text-xs font-bold text-cocoa truncate">${t.note || cat.name}</p>
-                                <p class="text-[10px] text-cocoa/55">${cat.name} • ${t.date}</p>
+
+            // เรียงรายการตามวันที่และเวลาล่าสุดก่อน
+            const sorted = [...filtered].sort((a, b) => {
+                const keyA = `${a.date || ''} ${a.time || '00:00'}`;
+                const keyB = `${b.date || ''} ${b.time || '00:00'}`;
+                return keyB.localeCompare(keyA);
+            });
+
+            // จัดกลุ่มรายการตามวันที่ (YYYY-MM-DD)
+            const grouped = new Map();
+            sorted.forEach(t => {
+                const d = t.date || todayStr();
+                if (!grouped.has(d)) grouped.set(d, []);
+                grouped.get(d).push(t);
+            });
+
+            const today = todayStr();
+            const yesterdayDate = new Date(today + 'T00:00:00');
+            yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+            const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+            const formatGroupDateLabel = (dateStr) => {
+                const parts = dateStr.split('-');
+                if (dateStr === today) return `วันนี้ • ${dateStr}`;
+                if (dateStr === yesterday) return `เมื่อวาน • ${dateStr}`;
+                if (parts.length === 3) {
+                    const monthsTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                    const mIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+                    return `${Number(parts[2])} ${monthsTH[mIdx]} ${Number(parts[0]) + 543}`;
+                }
+                return dateStr;
+            };
+
+            listEl.innerHTML = Array.from(grouped.entries()).map(([dateStr, items]) => {
+                const dayNet = items.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0);
+                const netClass = dayNet >= 0 ? 'text-[#2F855A]' : 'text-[#C05621]';
+                const netPrefix = dayNet >= 0 ? '+' : '-';
+
+                const rowsHtml = items.map(t => {
+                    const cat = findCategory(t.type, t.categoryId);
+                    const isInc = t.type === 'income';
+                    return `
+                        <div class="bg-white/95 rounded-2xl px-3 py-2.5 soft-card border border-black/5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${hexToSoft(cat.color)}">${cat.icon || '🏷️'}</div>
+                                <div class="min-w-0">
+                                    <p class="font-cute text-xs font-bold text-cocoa truncate">${t.note || cat.name}</p>
+                                    <p class="text-[10px] text-cocoa/55">${cat.name}${t.time ? ` • ${t.time}` : ''}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="font-cute text-xs font-bold ${isInc ? 'text-[#2F855A]' : 'text-[#C05621]'}">${isInc ? '+' : '-'}${formatBath(t.amount)}</span>
+                                <button type="button" onclick="openEditTxModal('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF9F4] text-cocoa/60 text-[11px]">✎</button>
+                                <button type="button" onclick="deleteTransaction('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF2EE] text-[#C05621] text-[11px]">✕</button>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="font-cute text-xs font-bold ${isInc ? 'text-[#2F855A]' : 'text-[#C05621]'}">${isInc ? '+' : '-'}${formatBath(t.amount)}</span>
-                            <button type="button" onclick="openEditTxModal('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF9F4] text-cocoa/60 text-[11px]">✎</button>
-                            <button type="button" onclick="deleteTransaction('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF2EE] text-[#C05621] text-[11px]">✕</button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between px-1.5">
+                            <span class="font-cute text-[11px] font-bold text-cocoa/75 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                                ${formatGroupDateLabel(dateStr)}
+                            </span>
+                            <span class="font-cute text-[10px] font-bold ${netClass}">${netPrefix}${formatBath(Math.abs(dayNet))}</span>
                         </div>
+                        <div class="space-y-1.5">${rowsHtml}</div>
                     </div>
                 `;
             }).join('');
