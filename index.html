@@ -898,6 +898,82 @@
             showToast('ยกเลิกงบรายเดือนแล้ว');
         }
 
+        function openEditTxModal(id) {
+            const tx = transactions.find(t => t && t.id === id);
+            if (!tx) return;
+            const modal = document.getElementById('editTxModal');
+            if (!modal) return;
+
+            document.getElementById('editTxId').value = tx.id;
+            document.getElementById('editTxAmount').value = Number(tx.amount) || 0;
+            document.getElementById('editTxDate').value = String(tx.date || todayStr()).slice(0, 10);
+            document.getElementById('editTxNote').value = tx.note || '';
+
+            const catSelect = document.getElementById('editTxCategory');
+            const list = categories[tx.type] || [];
+            catSelect.innerHTML = list.map(c => `<option value="${c.id}">${c.icon || '🏷️'} ${c.name}</option>`).join('');
+            catSelect.value = list.some(c => c.id === tx.categoryId) ? tx.categoryId : (list[0]?.id || '');
+
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('editTxAmount')?.focus(), 40);
+        }
+
+        function closeEditTxModal() {
+            const modal = document.getElementById('editTxModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveEditedTransaction(e) {
+            e.preventDefault();
+            const id = document.getElementById('editTxId')?.value;
+            const idx = transactions.findIndex(t => t && t.id === id);
+            if (idx === -1) return;
+
+            const amount = Number(document.getElementById('editTxAmount')?.value || 0);
+            if (!Number.isFinite(amount) || amount <= 0) {
+                showToast('กรอกจำนวนเงินให้ถูกต้องนะ');
+                return;
+            }
+
+            const date = document.getElementById('editTxDate')?.value || transactions[idx].date || todayStr();
+            const note = (document.getElementById('editTxNote')?.value || '').trim();
+            const categoryId = document.getElementById('editTxCategory')?.value || transactions[idx].categoryId;
+
+            transactions[idx] = {
+                ...transactions[idx],
+                amount,
+                date,
+                note,
+                categoryId,
+            };
+            saveTransactions();
+            closeEditTxModal();
+            renderAll();
+            showToast('บันทึกการแก้ไขแล้ว ✨');
+        }
+
+        function deleteTransaction(id) {
+            const idx = transactions.findIndex(t => t && t.id === id);
+            if (idx === -1) return;
+
+            const [removed] = transactions.splice(idx, 1);
+            lastDeleted = { item: removed, index: idx };
+            saveTransactions();
+            renderAll();
+            showToast('ลบรายการแล้ว', true);
+        }
+
+        function undoDelete() {
+            if (!lastDeleted || !lastDeleted.item) return;
+            const insertAt = Math.max(0, Math.min(transactions.length, lastDeleted.index));
+            transactions.splice(insertAt, 0, lastDeleted.item);
+            lastDeleted = null;
+            saveTransactions();
+            hideToast();
+            renderAll();
+            showToast('กู้คืนรายการแล้ว ✨');
+        }
+
         function renderHome() {
             try {
                 const totalIncome = transactions
