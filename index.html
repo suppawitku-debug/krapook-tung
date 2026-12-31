@@ -2,7 +2,12 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" id="metaThemeColor" content="#FFFDF9">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" id="appleStatusBarStyle" content="default">
+    <meta name="apple-mobile-web-app-title" content="กระปุกตังค์">
     <title>กระปุกตังค์ 🐷 บันทึกรายรับ-รายจ่าย</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -108,27 +113,6 @@
         html.dark .soft-card {
             box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
         }
-        html {
-            font-size: 16px;
-        }
-        body {
-            font-family: 'Kanit', sans-serif;
-            background-color: #F6EFEA;
-            background-image: radial-gradient(#E5D5C8 1.25px, transparent 1.25px);
-            background-size: 22px 22px;
-            color: #5C4A42;
-            margin: 0;
-            overflow: hidden;
-        }
-        .bg-accent { background-color: var(--accent); }
-        .text-accent { color: var(--accent); }
-        .text-accent-ink { color: var(--accent-ink); }
-        .border-accent { border-color: var(--accent); }
-        .bg-accent-soft { background-color: var(--accent-soft); }
-
-        .soft-card {
-            box-shadow: 0 8px 24px -10px rgba(92, 74, 66, 0.12), 0 1px 3px rgba(92, 74, 66, 0.05);
-        }
         .btn-bounce {
             transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
@@ -140,6 +124,9 @@
             -webkit-overflow-scrolling: touch;
             scrollbar-width: thin;
             scrollbar-color: rgba(92, 74, 66, 0.18) transparent;
+        }
+        .safe-top {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
         }
         .safe-bottom {
             padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
@@ -195,7 +182,7 @@
 <body class="flex items-center justify-center">
     <div class="w-full max-w-[430px] h-[100dvh] sm:h-[94dvh] sm:max-h-[860px] bg-[#FFFDF9] sm:rounded-[34px] sm:border-[6px] sm:border-white sm:shadow-2xl flex flex-col overflow-hidden relative">
         <!-- Header -->
-        <header class="px-4 pt-3 pb-2.5 bg-white/95 backdrop-blur border-b border-[#F3E6DD] flex items-center justify-between shrink-0 z-20">
+        <header class="px-4 safe-top pb-2.5 bg-white/95 backdrop-blur border-b border-[#F3E6DD] flex items-center justify-between shrink-0 z-20">
             <div class="flex items-center gap-2.5 min-w-0">
                 <button type="button" onclick="petMascot()" title="จิ้มมาสคอต"
                     class="w-10 h-10 rounded-2xl bg-accent-soft flex items-center justify-center text-2xl btn-bounce shrink-0 border border-black/5">
@@ -216,7 +203,6 @@
         <main class="flex-1 overflow-hidden relative z-10">
             <!-- 1. HOME VIEW -->
             <section id="viewHome" class="h-full inner-scroll flex flex-col px-3.5 pt-3 pb-3 gap-2.5">
-                <!-- Hero Balance Card (Clean Theme Banner) -->
                 <div id="heroBalanceCard" class="rounded-3xl p-4 text-white soft-card shrink-0 space-y-3"
                     style="background: linear-gradient(135deg, var(--accent) 0%, #E8826C 100%);">
                     <div class="flex items-start justify-between gap-2">
@@ -242,7 +228,6 @@
                     </div>
                 </div>
 
-                <!-- Monthly Budget Progress Card -->
                 <div class="bg-white rounded-2xl px-3.5 py-2.5 soft-card border border-black/5 shrink-0 space-y-1.5">
                     <div class="flex items-center justify-between text-[11px]">
                         <span class="text-cocoa/75 font-medium">
@@ -255,13 +240,11 @@
                     </div>
                 </div>
 
-                <!-- Search Bar -->
                 <div class="relative shrink-0">
                     <input type="text" id="searchInput" oninput="renderHome()" placeholder="🔍 ค้นหาโน้ต หรือหมวดหมู่..."
                         class="w-full px-3.5 py-2 rounded-2xl bg-white border border-[#EFE2D8] text-xs text-cocoa focus:outline-none focus:border-accent">
                 </div>
 
-                <!-- Transaction List -->
                 <div id="transactionList" class="space-y-2 pr-0.5"></div>
             </section>
 
@@ -321,7 +304,6 @@
 
             <!-- 3. OVERVIEW & CHARTS VIEW -->
             <section id="viewStats" class="h-full inner-scroll px-3.5 pt-3 pb-4 space-y-3 hidden">
-                <!-- Period Selector: Day / Month / Year / All -->
                 <div class="bg-white/95 rounded-2xl p-2 soft-card border border-black/5 space-y-2">
                     <div class="grid grid-cols-4 gap-1 bg-[#F8F1EC] p-0.5 rounded-xl">
                         <button type="button" id="statsModeDay" onclick="setStatsFilterMode('day')" class="py-1.5 rounded-lg font-cute text-[10px] font-bold text-cocoa/70 btn-bounce">วัน</button>
@@ -339,7 +321,6 @@
                     </div>
                 </div>
 
-                <!-- Summary KPIs -->
                 <div class="grid grid-cols-4 gap-1.5 text-center">
                     <div class="bg-white/95 rounded-2xl p-2 soft-card border border-black/5">
                         <span class="block text-[9px] text-cocoa/55">สุทธิ</span>
@@ -359,7 +340,6 @@
                     </div>
                 </div>
 
-                <!-- Chart Card -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex gap-1 bg-[#F8F1EC] p-0.5 rounded-xl">
@@ -377,7 +357,6 @@
                     <div id="categoryBreakdown" class="space-y-1.5 max-h-40 inner-scroll"></div>
                 </div>
 
-                <!-- Savings Goals -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="font-cute text-xs font-bold text-cocoa">🐷 เป้าหมายออมเงิน</h3>
@@ -389,7 +368,6 @@
 
             <!-- 4. SETTINGS VIEW -->
             <section id="viewSettings" class="h-full inner-scroll px-3.5 pt-3 pb-4 space-y-3 hidden">
-                <!-- App Name, Font Scale & Confetti -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <label class="font-cute text-xs font-bold text-cocoa">ชื่อกระปุก</label>
@@ -417,7 +395,6 @@
                     </div>
                 </div>
 
-                <!-- Theme Colors -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="font-cute text-xs font-bold text-cocoa">🎨 เลือกสีธีม</h3>
@@ -429,7 +406,6 @@
                     <div id="themeSwatches" class="grid grid-cols-6 gap-2"></div>
                 </div>
 
-                <!-- Mascot Picker -->
                 <div class="bg-white rounded-3xl p-3.5 soft-card border border-black/5 space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="font-cute text-xs font-bold text-cocoa">🧸 อีโมจิมาสคอต</h3>
@@ -439,7 +415,6 @@
                     <div id="mascotPicker" class="grid grid-cols-6 gap-1.5"></div>
                 </div>
 
-                <!-- Category Manager (Default + Custom: Add, Edit, Delete, Reset) -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="font-cute text-xs font-bold text-cocoa">🏷️ จัดการหมวดหมู่</h3>
@@ -470,7 +445,6 @@
                     <div id="customCategoryList" class="space-y-1.5 max-h-48 inner-scroll pr-0.5"></div>
                 </div>
 
-                <!-- Data Management (Excel) -->
                 <div class="bg-white/95 rounded-3xl p-3.5 soft-card border border-black/5 space-y-2">
                     <h3 class="font-cute text-xs font-bold text-cocoa">📊 จัดการข้อมูล (Excel)</h3>
                     <div class="grid grid-cols-2 gap-2">
@@ -620,7 +594,7 @@
         let selectedDateStr = todayStr();
         let selectedMonthStr = todayStr().slice(0, 7);
         let selectedYearStr = todayStr().slice(0, 4);
-        let statsFilterMode = 'month'; // 'day' | 'month' | 'year' | 'all'
+        let statsFilterMode = 'month';
         let chartMode = 'doughnut';
         let chartType = 'expense';
         let mainChart = null;
@@ -687,6 +661,11 @@
         function applySettingsUI() {
             const isDark = settings.themeMode === 'dark';
             document.documentElement.classList.toggle('dark', isDark);
+
+            const metaTheme = document.getElementById('metaThemeColor');
+            if (metaTheme) metaTheme.setAttribute('content', isDark ? '#241F27' : '#FFFDF9');
+            const appleStatus = document.getElementById('appleStatusBarStyle');
+            if (appleStatus) appleStatus.setAttribute('content', isDark ? 'black-translucent' : 'default');
 
             document.documentElement.style.setProperty('--accent', settings.accent);
             document.documentElement.style.setProperty('--accent-soft', hexToSoft(settings.accent));
@@ -915,43 +894,6 @@
             }).join('');
         }
 
-        function setHomeFilterMode(mode) {
-            homeFilterMode = mode;
-            if (mode === 'day') selectedMonthStr = selectedDateStr.slice(0, 7);
-            if (mode === 'month') selectedDateStr = `${selectedMonthStr}-01`;
-            renderHome();
-        }
-
-        function handleHomePeriodLabelClick() {
-            if (homeFilterMode === 'all') {
-                homeFilterMode = 'day';
-            }
-            openCuteCalendar(selectedDateStr, (d) => {
-                selectedDateStr = d;
-                selectedMonthStr = d.slice(0, 7);
-                if (homeFilterMode === 'all') homeFilterMode = 'day';
-                renderHome();
-            });
-        }
-
-        function shiftHomePeriod(delta) {
-            if (homeFilterMode === 'all') {
-                homeFilterMode = 'day';
-            }
-            if (homeFilterMode === 'day') {
-                const d = new Date(selectedDateStr + 'T00:00:00');
-                d.setDate(d.getDate() + delta);
-                selectedDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                selectedMonthStr = selectedDateStr.slice(0, 7);
-            } else if (homeFilterMode === 'month') {
-                const [y, m] = selectedMonthStr.split('-').map(Number);
-                const d = new Date(y, m - 1 + delta, 1);
-                selectedMonthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-                selectedDateStr = `${selectedMonthStr}-01`;
-            }
-            renderHome();
-        }
-
         function editMonthlyBudget() {
             const cur = Number(settings.monthlyBudget || 0);
             const raw = prompt('ตั้งงบรายจ่ายรายเดือน (บาท, ใส่ 0 เพื่อปิด):', cur ? String(cur) : '10000');
@@ -1012,7 +954,6 @@
             showToast('แก้ไขรายการแล้ว');
         }
 
-        // Overview & Charts
         function setStatsFilterMode(mode) {
             statsFilterMode = mode;
             renderStats();
@@ -1220,7 +1161,6 @@
             }).join('');
         }
 
-        // Category Manager + Icon Picker Modal
         function setCategoryIconValue(icon) {
             const clean = (icon || '🧁').trim() || '🧁';
             document.getElementById('newCatIcon').value = clean;
@@ -1349,7 +1289,6 @@
             `).join('');
         }
 
-        // Cute Calendar Modal
         function openCuteCalendar(val, cb) {
             calCurrentVal = val || todayStr();
             calCallback = cb;
@@ -1381,7 +1320,6 @@
             grid.innerHTML = html;
         }
 
-        // Excel Export & Import
         function exportExcel() {
             const rows = transactions.map(t => {
                 const cat = findCategory(t.type, t.categoryId);
