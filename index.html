@@ -538,6 +538,21 @@
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-accent text-white font-cute text-xs font-bold btn-bounce">บันทึกการแก้ไข</button>
             </form>
         </div>
+
+        <!-- Add Savings Goal Modal -->
+        <div id="addGoalModal" onclick="if(event.target===this)closeAddGoalModal()" class="hidden fixed inset-0 z-50 bg-cocoa/30 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3">
+            <form onsubmit="saveNewSavingsGoal(event)" class="cute-cal-popover w-full max-w-[360px] bg-[#FFFDF9] rounded-3xl p-4 border border-[#F3E6DD] space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-cute text-sm font-bold text-cocoa">🐷 เพิ่มเป้าหมายออมเงิน</h3>
+                    <button type="button" onclick="closeAddGoalModal()" class="text-xs text-cocoa/50">✕</button>
+                </div>
+                <input type="text" id="newGoalNameInput" maxlength="40" required placeholder="ชื่อเป้าหมาย เช่น ทริปทะเล"
+                    class="w-full px-3 py-2 rounded-xl bg-[#FFFBF7] border border-[#EFE2D8] text-xs text-cocoa focus:outline-none focus:border-accent">
+                <input type="number" id="newGoalTargetInput" min="1" step="0.01" required placeholder="ยอดเป้าหมาย (บาท)"
+                    class="w-full px-3 py-2 rounded-xl bg-[#FFFBF7] border border-[#EFE2D8] font-cute font-bold text-cocoa focus:outline-none focus:border-accent">
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-accent text-white font-cute text-xs font-bold btn-bounce">สร้างเป้าหมาย</button>
+            </form>
+        </div>
     </div>
 
     <script>
@@ -820,7 +835,6 @@
             if (settings.confetti) launchConfetti();
             showToast('บันทึกรายการแล้ว ✨');
             renderAll();
-            switchTab('home');
         }
 
         function findCategory(type, id) {
@@ -829,207 +843,135 @@
         }
 
         function renderHome() {
-            const totalIncome = transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-            const totalExpense = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-            const balance = totalIncome - totalExpense;
+            try {
+                const totalIncome = transactions
+                    .filter(t => t && t.type === 'income')
+                    .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                const totalExpense = transactions
+                    .filter(t => t && t.type === 'expense')
+                    .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                const balance = totalIncome - totalExpense;
 
-            const curMonth = todayStr().slice(0, 7);
-            const monthExp = transactions.filter(t => t.type === 'expense' && t.date.startsWith(curMonth)).reduce((s, t) => s + t.amount, 0);
+                const curMonth = todayStr().slice(0, 7);
+                const monthExp = transactions
+                    .filter(t => t && t.type === 'expense' && String(t.date || '').startsWith(curMonth))
+                    .reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
-            document.getElementById('headerBalance').textContent = formatBath(balance);
-            document.getElementById('homeBalance').textContent = formatBath(balance);
+                document.getElementById('headerBalance').textContent = formatBath(balance);
+                document.getElementById('homeBalance').textContent = formatBath(balance);
 
-            const budget = Number(settings.monthlyBudget || 0);
-            const budgetText = document.getElementById('budgetTargetText');
-            const bar = document.getElementById('budgetBar');
-            if (budget > 0) {
-                const pct = Math.min(100, Math.round((monthExp / budget) * 100));
-                budgetText.textContent = `${formatBath(monthExp)} / ${formatBath(budget)} (${pct}%)`;
-                bar.style.width = `${pct}%`;
-                bar.className = `h-full rounded-full transition-all duration-300 ${pct >= 90 ? 'bg-[#E53E3E]' : pct >= 70 ? 'bg-[#ECC94B]' : 'bg-mint'}`;
-            } else {
-                budgetText.textContent = 'ยังไม่ตั้งงบ';
-                bar.style.width = '0%';
-            }
-
-            document.getElementById('homeIncomeLabel').textContent = 'รายรับรวม';
-            document.getElementById('homeExpenseLabel').textContent = 'รายจ่ายรวม';
-            document.getElementById('homeIncome').textContent = '+' + formatBath(totalIncome);
-            document.getElementById('homeExpense').textContent = '-' + formatBath(totalExpense);
-
-            const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
-            let filtered = transactions;
-            if (query) {
-                filtered = filtered.filter(t => {
-                    const cat = findCategory(t.type, t.categoryId);
-                    return (t.note || '').toLowerCase().includes(query) || cat.name.toLowerCase().includes(query);
-                });
-            }
-
-            const listEl = document.getElementById('transactionList');
-            if (!filtered.length) {
-                listEl.innerHTML = `<div class="bg-white/80 rounded-3xl p-6 text-center text-xs text-cocoa/55">ยังไม่มีรายการ ลองกด ➕ บันทึกได้เลย</div>`;
-                return;
-            }
-
-            // เรียงรายการตามวันที่และเวลาล่าสุดก่อน
-            const sorted = [...filtered].sort((a, b) => {
-                const keyA = `${a.date || ''} ${a.time || '00:00'}`;
-                const keyB = `${b.date || ''} ${b.time || '00:00'}`;
-                return keyB.localeCompare(keyA);
-            });
-
-            // จัดกลุ่มรายการตามวันที่ (YYYY-MM-DD)
-            const grouped = new Map();
-            sorted.forEach(t => {
-                const d = t.date || todayStr();
-                if (!grouped.has(d)) grouped.set(d, []);
-                grouped.get(d).push(t);
-            });
-
-            const today = todayStr();
-            const yesterdayDate = new Date(today + 'T00:00:00');
-            yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-            const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
-
-            const formatGroupDateLabel = (dateStr) => {
-                const parts = dateStr.split('-');
-                if (dateStr === today) return `วันนี้ • ${dateStr}`;
-                if (dateStr === yesterday) return `เมื่อวาน • ${dateStr}`;
-                if (parts.length === 3) {
-                    const monthsTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-                    const mIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
-                    return `${Number(parts[2])} ${monthsTH[mIdx]} ${Number(parts[0]) + 543}`;
+                const budget = Number(settings.monthlyBudget || 0);
+                const budgetText = document.getElementById('budgetTargetText');
+                const bar = document.getElementById('budgetBar');
+                if (budget > 0) {
+                    const pct = Math.min(100, Math.round((monthExp / budget) * 100));
+                    budgetText.textContent = `${formatBath(monthExp)} / ${formatBath(budget)} (${pct}%)`;
+                    bar.style.width = `${pct}%`;
+                    bar.className = `h-full rounded-full transition-all duration-300 ${pct >= 90 ? 'bg-[#E53E3E]' : pct >= 70 ? 'bg-[#ECC94B]' : 'bg-mint'}`;
+                } else {
+                    budgetText.textContent = 'ยังไม่ตั้งงบ';
+                    bar.style.width = '0%';
                 }
-                return dateStr;
-            };
 
-            listEl.innerHTML = Array.from(grouped.entries()).map(([dateStr, items]) => {
-                const dayNet = items.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0);
-                const netClass = dayNet >= 0 ? 'text-[#2F855A]' : 'text-[#C05621]';
-                const netPrefix = dayNet >= 0 ? '+' : '-';
+                document.getElementById('homeIncomeLabel').textContent = 'รายรับรวม';
+                document.getElementById('homeExpenseLabel').textContent = 'รายจ่ายรวม';
+                document.getElementById('homeIncome').textContent = '+' + formatBath(totalIncome);
+                document.getElementById('homeExpense').textContent = '-' + formatBath(totalExpense);
 
-                const rowsHtml = items.map(t => {
-                    const cat = findCategory(t.type, t.categoryId);
-                    const isInc = t.type === 'income';
-                    return `
-                        <div class="bg-white/95 rounded-2xl px-3 py-2.5 soft-card border border-black/5 flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${hexToSoft(cat.color)}">${cat.icon || '🏷️'}</div>
-                                <div class="min-w-0">
-                                    <p class="font-cute text-xs font-bold text-cocoa truncate">${t.note || cat.name}</p>
-                                    <p class="text-[10px] text-cocoa/55">${cat.name}${t.time ? ` • ${t.time}` : ''}</p>
+                const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+                let filtered = transactions.filter(Boolean);
+                if (query) {
+                    filtered = filtered.filter(t => {
+                        const cat = findCategory(t.type, t.categoryId);
+                        return String(t.note || '').toLowerCase().includes(query) || String(cat.name || '').toLowerCase().includes(query);
+                    });
+                }
+
+                const listEl = document.getElementById('transactionList');
+                if (!filtered.length) {
+                    listEl.innerHTML = `<div class="bg-white/80 rounded-3xl p-6 text-center text-xs text-cocoa/55">ยังไม่มีรายการ ลองกด ➕ บันทึกได้เลย</div>`;
+                    return;
+                }
+
+                // เรียงรายการตามวันที่และเวลาล่าสุดก่อน
+                const sorted = [...filtered].sort((a, b) => {
+                    const keyA = `${String(a.date || '')} ${String(a.time || '00:00')}`;
+                    const keyB = `${String(b.date || '')} ${String(b.time || '00:00')}`;
+                    return keyB.localeCompare(keyA);
+                });
+
+                // จัดกลุ่มรายการตามวันที่ (YYYY-MM-DD)
+                const grouped = new Map();
+                sorted.forEach(t => {
+                    const d = String(t.date || todayStr()).slice(0, 10) || todayStr();
+                    if (!grouped.has(d)) grouped.set(d, []);
+                    grouped.get(d).push(t);
+                });
+
+                const today = todayStr();
+                const yesterdayDate = new Date(today + 'T00:00:00');
+                yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+                const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+                const formatGroupDateLabel = (dateStr) => {
+                    const parts = dateStr.split('-');
+                    if (dateStr === today) return `วันนี้ • ${dateStr}`;
+                    if (dateStr === yesterday) return `เมื่อวาน • ${dateStr}`;
+                    if (parts.length === 3) {
+                        const monthsTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                        const mIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+                        return `${Number(parts[2])} ${monthsTH[mIdx]} ${Number(parts[0]) + 543}`;
+                    }
+                    return dateStr;
+                };
+
+                listEl.innerHTML = Array.from(grouped.entries()).map(([dateStr, items]) => {
+                    const dayNet = items.reduce((sum, t) => {
+                        const amt = Number(t.amount) || 0;
+                        return sum + (t.type === 'income' ? amt : -amt);
+                    }, 0);
+                    const netClass = dayNet >= 0 ? 'text-[#2F855A]' : 'text-[#C05621]';
+                    const netPrefix = dayNet >= 0 ? '+' : '-';
+
+                    const rowsHtml = items.map(t => {
+                        const cat = findCategory(t.type, t.categoryId);
+                        const isInc = t.type === 'income';
+                        const amt = Number(t.amount) || 0;
+                        return `
+                            <div class="bg-white/95 rounded-2xl px-3 py-2.5 soft-card border border-black/5 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${hexToSoft(cat.color)}">${cat.icon || '🏷️'}</div>
+                                    <div class="min-w-0">
+                                        <p class="font-cute text-xs font-bold text-cocoa truncate">${t.note || cat.name}</p>
+                                        <p class="text-[10px] text-cocoa/55">${cat.name}${t.time ? ` • ${t.time}` : ''}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span class="font-cute text-xs font-bold ${isInc ? 'text-[#2F855A]' : 'text-[#C05621]'}">${isInc ? '+' : '-'}${formatBath(amt)}</span>
+                                    <button type="button" onclick="openEditTxModal('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF9F4] text-cocoa/60 text-[11px]">✎</button>
+                                    <button type="button" onclick="deleteTransaction('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF2EE] text-[#C05621] text-[11px]">✕</button>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="font-cute text-xs font-bold ${isInc ? 'text-[#2F855A]' : 'text-[#C05621]'}">${isInc ? '+' : '-'}${formatBath(t.amount)}</span>
-                                <button type="button" onclick="openEditTxModal('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF9F4] text-cocoa/60 text-[11px]">✎</button>
-                                <button type="button" onclick="deleteTransaction('${t.id}')" class="w-6 h-6 rounded-lg bg-[#FFF2EE] text-[#C05621] text-[11px]">✕</button>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="space-y-1.5 pt-1">
+                            <div class="flex items-center justify-between px-1.5">
+                                <span class="font-cute text-[11px] font-bold text-cocoa/75 flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                                    ${formatGroupDateLabel(dateStr)}
+                                </span>
+                                <span class="font-cute text-[10px] font-bold ${netClass}">${netPrefix}${formatBath(Math.abs(dayNet))}</span>
                             </div>
+                            <div class="space-y-1.5">${rowsHtml}</div>
                         </div>
                     `;
                 }).join('');
-
-                return `
-                    <div class="space-y-1.5 pt-1">
-                        <div class="flex items-center justify-between px-1.5">
-                            <span class="font-cute text-[11px] font-bold text-cocoa/75 flex items-center gap-1.5">
-                                <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
-                                ${formatGroupDateLabel(dateStr)}
-                            </span>
-                            <span class="font-cute text-[10px] font-bold ${netClass}">${netPrefix}${formatBath(Math.abs(dayNet))}</span>
-                        </div>
-                        <div class="space-y-1.5">${rowsHtml}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function editMonthlyBudget() {
-            const cur = Number(settings.monthlyBudget || 0);
-            const raw = prompt('ตั้งงบรายจ่ายรายเดือน (บาท, ใส่ 0 เพื่อปิด):', cur ? String(cur) : '10000');
-            if (raw === null) return;
-            const num = Math.max(0, Number(raw) || 0);
-            settings.monthlyBudget = num;
-            saveSettings();
-            renderHome();
-            showToast(num ? `ตั้งงบเดือนนี้ ${formatBath(num)} แล้ว` : 'ปิดการตั้งงบแล้ว');
-        }
-
-        function deleteTransaction(id) {
-            const idx = transactions.findIndex(t => t.id === id);
-            if (idx === -1) return;
-            lastDeleted = { item: transactions[idx], index: idx };
-            transactions.splice(idx, 1);
-            saveTransactions();
-            renderAll();
-            showToast('ลบรายการแล้ว', true);
-        }
-
-        function undoDelete() {
-            if (!lastDeleted) return;
-            transactions.splice(lastDeleted.index, 0, lastDeleted.item);
-            lastDeleted = null;
-            saveTransactions();
-            renderAll();
-            hideToast();
-        }
-
-        function openEditTxModal(id) {
-            const tx = transactions.find(t => t.id === id);
-            if (!tx) return;
-            document.getElementById('editTxId').value = tx.id;
-            document.getElementById('editTxAmount').value = tx.amount;
-            document.getElementById('editTxDate').value = tx.date;
-            document.getElementById('editTxNote').value = tx.note || '';
-            const sel = document.getElementById('editTxCategory');
-            const list = categories[tx.type] || [];
-            sel.innerHTML = list.map(c => `<option value="${c.id}" ${c.id === tx.categoryId ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('');
-            document.getElementById('editTxModal').classList.remove('hidden');
-        }
-
-        function closeEditTxModal() { document.getElementById('editTxModal').classList.add('hidden'); }
-
-        function saveEditedTransaction(e) {
-            e.preventDefault();
-            const id = document.getElementById('editTxId').value;
-            const tx = transactions.find(t => t.id === id);
-            if (!tx) return;
-            tx.amount = Math.max(0.01, Number(document.getElementById('editTxAmount').value) || tx.amount);
-            tx.categoryId = document.getElementById('editTxCategory').value;
-            tx.date = document.getElementById('editTxDate').value || tx.date;
-            tx.note = document.getElementById('editTxNote').value.trim();
-            saveTransactions();
-            closeEditTxModal();
-            renderAll();
-            showToast('แก้ไขรายการแล้ว');
-        }
-
-        function setStatsFilterMode(mode) {
-            statsFilterMode = mode;
-            renderStats();
-        }
-
-        function handleStatsPeriodClick() {
-            if (statsFilterMode === 'day') {
-                openCuteCalendar(selectedDateStr, (d) => {
-                    selectedDateStr = d;
-                    selectedMonthStr = d.slice(0, 7);
-                    selectedYearStr = d.slice(0, 4);
-                    renderStats();
-                });
-            } else if (statsFilterMode === 'month') {
-                const picked = prompt('เลือกเดือน (YYYY-MM):', selectedMonthStr);
-                if (picked && /^\d{4}-\d{2}$/.test(picked.trim())) {
-                    selectedMonthStr = picked.trim();
-                    selectedYearStr = selectedMonthStr.slice(0, 4);
-                    renderStats();
-                }
-            } else if (statsFilterMode === 'year') {
-                const picked = prompt('เลือกปี ค.ศ. (YYYY):', selectedYearStr);
-                if (picked && /^\d{4}$/.test(picked.trim())) {
-                    selectedYearStr = picked.trim();
-                    renderStats();
+            } catch (err) {
+                const listEl = document.getElementById('transactionList');
+                if (listEl) {
+                    listEl.innerHTML = `<div class="bg-white/80 rounded-3xl p-4 text-center text-xs text-[#C05621]">แสดงรายการไม่สำเร็จ ลองกดรีเฟรชหรือส่งออก Excel สำรองไว้ก่อนครับ</div>`;
                 }
             }
         }
@@ -1050,6 +992,41 @@
                 selectedYearStr = String(Number(selectedYearStr) + delta);
             }
             renderStats();
+        }
+
+        function setStatsFilterMode(mode) {
+            if (!['day', 'month', 'year', 'all'].includes(mode)) return;
+            statsFilterMode = mode;
+            if (mode === 'day' && !selectedDateStr) selectedDateStr = todayStr();
+            if (mode === 'month' && !selectedMonthStr) selectedMonthStr = todayStr().slice(0, 7);
+            if (mode === 'year' && !selectedYearStr) selectedYearStr = todayStr().slice(0, 4);
+            renderStats();
+        }
+
+        function handleStatsPeriodClick() {
+            if (statsFilterMode === 'day') {
+                openCuteCalendar(selectedDateStr || todayStr(), (d) => {
+                    selectedDateStr = d;
+                    selectedMonthStr = d.slice(0, 7);
+                    selectedYearStr = d.slice(0, 4);
+                    renderStats();
+                });
+            } else if (statsFilterMode === 'month') {
+                const input = prompt('ระบุเดือนที่ต้องการดู (YYYY-MM):', selectedMonthStr || todayStr().slice(0, 7));
+                if (input && /^\d{4}-\d{2}$/.test(input.trim())) {
+                    selectedMonthStr = input.trim();
+                    selectedYearStr = selectedMonthStr.slice(0, 4);
+                    renderStats();
+                }
+            } else if (statsFilterMode === 'year') {
+                const input = prompt('ระบุปีที่ต้องการดู (YYYY):', selectedYearStr || todayStr().slice(0, 4));
+                if (input && /^\d{4}$/.test(input.trim())) {
+                    selectedYearStr = input.trim();
+                    renderStats();
+                }
+            } else {
+                showToast('กำลังแสดงข้อมูลทั้งหมด');
+            }
         }
 
         function getStatsSubset() {
@@ -1168,22 +1145,77 @@
         }
 
         function addSavingsGoal() {
-            const name = prompt('ชื่อเป้าหมายออมเงิน (เช่น ทริปทะเล):');
-            if (!name || !name.trim()) return;
-            const target = Number(prompt('ยอดเป้าหมาย (บาท):', '5000'));
-            if (!target || target <= 0) return;
-            goals.push({ id: 'g_' + Date.now(), name: name.trim(), target, saved: 0 });
+            const modal = document.getElementById('addGoalModal');
+            if (!modal) return;
+            document.getElementById('newGoalNameInput').value = '';
+            document.getElementById('newGoalTargetInput').value = '';
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('newGoalNameInput')?.focus(), 40);
+        }
+
+        function closeAddGoalModal() {
+            const modal = document.getElementById('addGoalModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveNewSavingsGoal(e) {
+            e.preventDefault();
+            const name = (document.getElementById('newGoalNameInput')?.value || '').trim();
+            const target = Number(document.getElementById('newGoalTargetInput')?.value || 0);
+            if (!name || !Number.isFinite(target) || target <= 0) {
+                showToast('กรอกชื่อและยอดเป้าหมายให้ถูกต้องนะ');
+                return;
+            }
+            goals.push({ id: 'g_' + Date.now(), name, target, saved: 0 });
             saveGoals();
+            closeAddGoalModal();
             renderGoals();
+            showToast('เพิ่มเป้าหมายออมเงินแล้ว ✨');
         }
 
         function depositGoal(id, amt) {
             const g = goals.find(x => x.id === id);
             if (!g) return;
-            g.saved = Math.min(g.target, g.saved + amt);
+            g.saved = Math.min(g.target, Math.max(0, (Number(g.saved) || 0) + amt));
             saveGoals();
             if (g.saved >= g.target && settings.confetti) launchConfetti();
             renderGoals();
+        }
+
+        function depositCustomGoal(id) {
+            const g = goals.find(x => x.id === id);
+            if (!g) return;
+            const input = prompt(`กรอกยอดเงินที่ต้องการออมเพิ่มสำหรับ "${g.name}" (บาท):`, '1000');
+            if (input === null) return;
+            const amt = Number(input);
+            if (!Number.isFinite(amt) || amt <= 0) {
+                showToast('กรอกจำนวนเงินให้ถูกต้องนะ');
+                return;
+            }
+            depositGoal(id, amt);
+            showToast(`ออมเพิ่ม ${formatBath(amt)} แล้ว ✨`);
+        }
+
+        function depositGoalFromInput(id) {
+            const inp = document.getElementById(`goalCustomInput_${id}`);
+            if (!inp) return;
+            const amt = Number(inp.value);
+            if (!Number.isFinite(amt) || amt <= 0) {
+                showToast('กรอกจำนวนเงินให้ถูกต้องนะ');
+                return;
+            }
+            depositGoal(id, amt);
+            inp.value = '';
+            showToast(`ออมเพิ่ม ${formatBath(amt)} แล้ว ✨`);
+        }
+
+        function deleteSavingsGoal(id) {
+            const target = goals.find(x => x.id === id);
+            if (!target) return;
+            goals = goals.filter(x => x.id !== id);
+            saveGoals();
+            renderGoals();
+            showToast(`ลบเป้าหมาย "${target.name}" แล้ว`);
         }
 
         function renderGoals() {
@@ -1196,16 +1228,27 @@
                 const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
                 return `
                     <div class="bg-[#FFFBF7] rounded-2xl p-2.5 border border-[#EFE2D8] space-y-1.5">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-cute font-bold text-cocoa">${g.name}</span>
-                            <span class="text-[11px] text-cocoa/70">${formatBath(g.saved)} / ${formatBath(g.target)} (${pct}%)</span>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-cute font-bold text-cocoa truncate">${g.name}</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[11px] text-cocoa/70">${formatBath(g.saved)} / ${formatBath(g.target)} (${pct}%)</span>
+                                <button type="button" onclick="deleteSavingsGoal('${g.id}')" title="ลบเป้าหมาย" aria-label="ลบเป้าหมาย"
+                                    class="w-6 h-6 rounded-lg bg-[#FFF2EE] text-[#C05621] text-[11px] flex items-center justify-center btn-bounce">🗑</button>
+                            </div>
                         </div>
                         <div class="w-full h-2 rounded-full bg-[#EFE2D8] overflow-hidden">
                             <div class="h-full bg-mint" style="width:${pct}%"></div>
                         </div>
-                        <div class="flex gap-1.5">
-                            <button type="button" onclick="depositGoal('${g.id}', 100)" class="px-2 py-0.5 rounded-lg bg-[#EFFAF4] text-[#2F855A] text-[10px] font-bold btn-bounce">+100</button>
-                            <button type="button" onclick="depositGoal('${g.id}', 500)" class="px-2 py-0.5 rounded-lg bg-[#EFFAF4] text-[#2F855A] text-[10px] font-bold btn-bounce">+500</button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="depositGoal('${g.id}', 100)" class="px-2 py-1 rounded-lg bg-[#EFFAF4] text-[#2F855A] text-[10px] font-bold btn-bounce shrink-0">+100</button>
+                            <button type="button" onclick="depositGoal('${g.id}', 500)" class="px-2 py-1 rounded-lg bg-[#EFFAF4] text-[#2F855A] text-[10px] font-bold btn-bounce shrink-0">+500</button>
+                            <div class="flex items-center gap-1 flex-1 min-w-0">
+                                <input id="goalCustomInput_${g.id}" type="number" min="1" step="0.01" placeholder="ระบุยอด..."
+                                    onkeydown="if(event.key==='Enter'){event.preventDefault();depositGoalFromInput('${g.id}');}"
+                                    class="w-full min-w-0 px-2 py-1 rounded-lg bg-white border border-[#EFE2D8] text-[10px] font-cute text-cocoa focus:outline-none focus:border-accent">
+                                <button type="button" onclick="depositGoalFromInput('${g.id}')" title="ออมยอดที่ระบุ"
+                                    class="px-2 py-1 rounded-lg bg-accent text-white text-[10px] font-bold btn-bounce shrink-0">+</button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -1536,6 +1579,22 @@
             saveTransactions();
             renderAll();
             showToast('ล้างข้อมูลทั้งหมดแล้ว');
+        }
+
+        function launchConfetti() {
+            const colors = [settings.accent || '#FF9B85', '#6BCB9B', '#FFD166', '#74C0FC', '#F4A6C1'];
+            for (let i = 0; i < 24; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.width = `${6 + Math.random() * 6}px`;
+                piece.style.height = `${10 + Math.random() * 8}px`;
+                piece.style.backgroundColor = colors[i % colors.length];
+                piece.style.animationDelay = `${Math.random() * 0.25}s`;
+                piece.style.animationDuration = `${1 + Math.random() * 0.6}s`;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 1800);
+            }
         }
 
         function showToast(msg, canUndo = false) {
