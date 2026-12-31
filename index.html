@@ -545,7 +545,6 @@
         const SETTINGS_KEY = 'krapook_tung_settings_v1';
         const CATEGORIES_KEY = 'krapook_tung_categories_v1';
         const GOALS_KEY = 'krapook_tung_goals_v1';
-
         const DEFAULT_CATEGORIES = {
             expense: [
                 { id: 'food', name: 'อาหาร', icon: '🍔', color: '#FF9B85' },
@@ -1384,11 +1383,45 @@
                     'หมายเหตุ': t.note || '',
                 };
             });
-            const ws = XLSX.utils.json_to_sheet(rows);
+            const catRows = [
+                ...(categories.expense || []).map(c => ({
+                    'ประเภท': 'รายจ่าย',
+                    'รหัส': c.id,
+                    'ไอคอน': c.icon || '🏷️',
+                    'ชื่อหมวดหมู่': c.name,
+                    'สี': c.color || '#FF9B85',
+                })),
+                ...(categories.income || []).map(c => ({
+                    'ประเภท': 'รายรับ',
+                    'รหัส': c.id,
+                    'ไอคอน': c.icon || '💰',
+                    'ชื่อหมวดหมู่': c.name,
+                    'สี': c.color || '#6BCB9B',
+                })),
+            ];
+            const goalRows = (goals || []).map(g => ({
+                'รหัส': g.id,
+                'ชื่อเป้าหมาย': g.name,
+                'ยอดเป้าหมาย': g.target,
+                'ออมแล้ว': g.saved,
+            }));
+            const settingsRows = [{
+                'ชื่อกระปุก': settings.title || 'กระปุกตังค์',
+                'สีธีม': settings.accent || '#FF9B85',
+                'มาสคอต': settings.mascot || '🐷',
+                'ขนาดตัวอักษร': settings.fontScale || 'md',
+                'โหมดหน้าจอ': settings.themeMode || 'light',
+                'คอนเฟตติ': settings.confetti ? 'เปิด' : 'ปิด',
+                'งบรายเดือน': Number(settings.monthlyBudget || 0),
+            }];
+
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'รายรับ-รายจ่าย');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'รายรับ-รายจ่าย');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows), 'หมวดหมู่');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(goalRows), 'เป้าหมายออม');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(settingsRows), 'ตั้งค่า');
             XLSX.writeFile(wb, `krapook-tung-${todayStr()}.xlsx`);
-            showToast('ส่งออก Excel แล้ว 📊');
+            showToast('ส่งออก Excel ครบทุกชีตแล้ว 📊');
         }
 
         function importExcel(e) {
@@ -1399,8 +1432,63 @@
                 try {
                     const data = new Uint8Array(ev.target.result);
                     const wb = XLSX.read(data, { type: 'array' });
-                    const ws = wb.Sheets[wb.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(ws);
+
+                    // 1. กู้คืนหมวดหมู่ (ถ้ามีชีต)
+                    if (wb.Sheets['หมวดหมู่']) {
+                        const catRows = XLSX.utils.sheet_to_json(wb.Sheets['หมวดหมู่']);
+                        const nextCats = { expense: [], income: [] };
+                        catRows.forEach((r, idx) => {
+                            const name = String(r['ชื่อหมวดหมู่'] || '').trim();
+                            if (!name) return;
+                            const type = String(r['ประเภท'] || '').includes('รับ') ? 'income' : 'expense';
+                            nextCats[type].push({
+                                id: String(r['รหัส'] || `${type}_${idx}_${Date.now()}`),
+                                icon: String(r['ไอคอน'] || (type === 'income' ? '💰' : '🏷️')).trim(),
+                                name,
+                                color: String(r['สี'] || (type === 'income' ? '#6BCB9B' : '#FF9B85')).trim(),
+                            });
+                        });
+                        if (nextCats.expense.length) categories.expense = nextCats.expense;
+                        if (nextCats.income.length) categories.income = nextCats.income;
+                        saveCategories();
+                    }
+
+                    // 2. กู้คืนเป้าหมายออม (ถ้ามีชีต)
+                    if (wb.Sheets['เป้าหมายออม']) {
+                        const goalRows = XLSX.utils.sheet_to_json(wb.Sheets['เป้าหมายออม']);
+                        goals = goalRows
+                            .map((r, idx) => ({
+                                id: String(r['รหัส'] || `g_${idx}_${Date.now()}`),
+                                name: String(r['ชื่อเป้าหมาย'] || '').trim(),
+                                target: Math.max(0, Number(r['ยอดเป้าหมาย'] || 0)),
+                                saved: Math.max(0, Number(r['ออมแล้ว'] || 0)),
+                            }))
+                            .filter(g => g.name && g.target > 0);
+                        saveGoals();
+                    }
+
+                    // 3. กู้คืนการตั้งค่า (ถ้ามีชีต)
+                    if (wb.Sheets['ตั้งค่า']) {
+                        const sRow = XLSX.utils.sheet_to_json(wb.Sheets['ตั้งค่า'])[0];
+                        if (sRow) {
+                            settings = {
+                                ...settings,
+                                title: sRow['ชื่อกระปุก'] !== undefined ? String(sRow['ชื่อกระปุก']) : settings.title,
+                                accent: String(sRow['สีธีม'] || settings.accent),
+                                mascot: String(sRow['มาสคอต'] || settings.mascot),
+                                fontScale: ['sm', 'md', 'lg'].includes(sRow['ขนาดตัวอักษร']) ? sRow['ขนาดตัวอักษร'] : settings.fontScale,
+                                themeMode: sRow['โหมดหน้าจอ'] === 'dark' ? 'dark' : 'light',
+                                confetti: String(sRow['คอนเฟตติ'] || 'เปิด') !== 'ปิด',
+                                monthlyBudget: Math.max(0, Number(sRow['งบรายเดือน'] || 0)),
+                            };
+                            saveSettings();
+                            applySettingsUI();
+                        }
+                    }
+
+                    // 4. นำเข้ารายการรายรับ-รายจ่าย
+                    const txSheet = wb.Sheets['รายรับ-รายจ่าย'] || wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(txSheet);
                     let added = 0;
                     rows.forEach(r => {
                         const type = String(r['ประเภท'] || '').includes('รับ') ? 'income' : 'expense';
@@ -1421,7 +1509,7 @@
                     });
                     saveTransactions();
                     renderAll();
-                    showToast(`นำเข้า ${added} รายการแล้ว`);
+                    showToast(`นำเข้า ${added} รายการ + ข้อมูลแอปครบแล้ว`);
                 } catch (err) {
                     showToast('อ่านไฟล์ Excel ไม่สำเร็จ');
                 }
@@ -1448,21 +1536,6 @@
             saveTransactions();
             renderAll();
             showToast('ล้างข้อมูลทั้งหมดแล้ว');
-        }
-
-        function launchConfetti() {
-            const colors = ['#FF9B85', '#6BCB9B', '#FFD166', '#74C0FC', '#F4A6C1'];
-            for (let i = 0; i < 22; i++) {
-                const el = document.createElement('div');
-                el.className = 'confetti-piece';
-                el.style.left = (Math.random() * 100) + 'vw';
-                el.style.width = (6 + Math.random() * 6) + 'px';
-                el.style.height = (8 + Math.random() * 8) + 'px';
-                el.style.background = colors[i % colors.length];
-                el.style.animationDelay = (Math.random() * 0.25) + 's';
-                document.body.appendChild(el);
-                setTimeout(() => el.remove(), 1600);
-            }
         }
 
         function showToast(msg, canUndo = false) {
